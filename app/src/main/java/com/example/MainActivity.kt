@@ -70,7 +70,7 @@ import com.example.data.LocalAppSettings
 import com.example.data.LocalAppStrings
 import com.example.data.TalkStageRepository
 import com.example.data.UiState
-import com.example.data.isVerifiedOwnerAccount
+import com.example.data.hasOwnerClaim
 import com.example.data.stringsForLanguage
 import com.example.firebase.configureAppCheck
 import com.example.ui.screens.DirectChatScreen
@@ -194,7 +194,15 @@ fun AppContent() {
                 }
             )
         } else {
-            val isOwner = isVerifiedOwnerAccount(user.email, user.isEmailVerified)
+          var isOwner by remember(user.uid) { mutableStateOf(false) }
+LaunchedEffect(user.uid) {
+    isOwner = try {
+        val tokenResult = user.getIdToken(false).await()
+        hasOwnerClaim(tokenResult.claims)
+    } catch (_: Exception) {
+        false
+    }
+}
             key(user.uid) {
                 AuthenticatedTalkStageApp(
                     currentUserId = user.uid,

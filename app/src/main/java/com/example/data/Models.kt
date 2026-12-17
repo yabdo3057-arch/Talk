@@ -218,12 +218,12 @@ object NicknameValidator {
     }
 }
 
-const val OWNER_EMAIL = "yabdo3057@gmail.com"
+const val OWNER_NICKNAME = "Geo"
 const val OWNER_DEFAULT_TITLE = "OWNER"
 
-fun isVerifiedOwnerAccount(email: String?, isEmailVerified: Boolean): Boolean =
-    isEmailVerified && email.equals(OWNER_EMAIL, ignoreCase = true)
-
+fun hasOwnerClaim(claims: Map<String, Any>?): Boolean =
+    claims?.get("owner") == true ||
+        (claims?.get("role") as? String)?.equals("owner", ignoreCase = true) == true
 @Keep
 @IgnoreExtraProperties
 data class PublicProfile(
