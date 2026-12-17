@@ -11,6 +11,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
+import com.google.firebase.functions.functions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -296,30 +297,14 @@ class TalkStageRepository(
         )
     }
 
-    suspend fun rechargeMyCoins(amount: Long): Result<Long> {
-        val uid = auth.currentUser?.uid
-            ?: return Result.failure(IllegalStateException("Not signed in"))
-        val path = "publicProfiles/$uid"
-        return try {
-            require(amount in 1L..50000L) { "Invalid coin pack amount." }
-            val ref = db.collection("publicProfiles").document(uid)
-            val snap = ref.get().await()
-            val current = snap.getLong("coinBalance") ?: 500L
-            val next = (current + amount).coerceAtMost(100_000_000L)
-            ref.update(
-                mapOf(
-                    "coinBalance" to next,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
-            Result.success(next)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
-        }
-    }
+    /**
+     * Coins can no longer be minted by the client (Firestore rules block it).
+     * TODO: implement Google Play Billing, then verify the purchase token in a Cloud Function
+     * that credits the coins server-side.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun rechargeMyCoins(amount: Long): Result<Long> =
+        Result.failure(IllegalStateException("Coin purchases are not available yet."))
 
     suspend fun grantCoinsToUser(targetUserId: String, amount: Long): Result<Long> {
         val path = "publicProfiles/$targetUserId"
@@ -1293,98 +1278,24 @@ class TalkStageRepository(
         recipientName: String,
         gift: VirtualGift
     ): Result<Long> {
-        var path = "rooms/$roomId/messages"
         return try {
-            val uid = requireUserId()
-            require(recipientId.isNotBlank() && (isPlatformOwner || recipientId != uid)) {
-                "Choose another member in the room to receive your gift."
-            }
-
-            // 1. Check & deduct sender's coins (Owner has complimentary sovereign gifting!)
-            if (!isPlatformOwner) {
-                val senderRef = db.collection("publicProfiles").document(uid)
-                val senderSnap = senderRef.get().await()
-                val balance = senderSnap.getLong("coinBalance") ?: 500L
-                if (balance < gift.costCoins) {
-                    return Result.failure(
-                        IllegalStateException("Not enough coins! Need ${gift.costCoins} coins (you have $balance). Tap Recharge Coins.")
-                    )
-                }
-                senderRef.update(
+            requireUserId()
+            val result = Firebase.functions
+                .getHttpsCallable("sendGift")
+                .call(
                     mapOf(
-                        "coinBalance" to (balance - gift.costCoins),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                        "roomId" to roomId,
+                        "recipientId" to recipientId,
+                        "giftCode" to gift.code
                     )
-                ).await()
-            }
-
-            // 2. Credit recipient's Crown Points & level up Crown (Lv.1 -> Lv.5)!
-            val recipientProfileRef = db.collection("publicProfiles").document(recipientId)
-            val recSnap = recipientProfileRef.get().await()
-            val prevPoints = recSnap.getLong("crownPoints") ?: 0L
-            val nextPoints = prevPoints + gift.crownPoints
-            val nextCrownLevel = CrownProgression.levelForPoints(nextPoints)
-
-            if (recSnap.exists()) {
-                recipientProfileRef.update(
-                    mapOf(
-                        "crownPoints" to nextPoints,
-                        "crownLevel" to nextCrownLevel,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            }
-
-            // 3. Sync recipient's live Crown Level inside the room roster immediately!
-            runCatching {
-                val recPartRef = db.collection("rooms").document(roomId)
-                    .collection("participants").document(recipientId)
-                if (recPartRef.get().await().exists()) {
-                    recPartRef.update(
-                        mapOf(
-                            "crownPoints" to nextPoints,
-                            "crownLevel" to nextCrownLevel,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    ).await()
-                }
-            }
-
-            // 4. Broadcast public gift announcement in room chat visible to everyone!
-            val msgRef = db.collection("rooms").document(roomId).collection("messages").document()
-            path = msgRef.path
-            val cleanSender = senderName.trim().take(40).ifEmpty { "Member" }
-            val cleanRecipient = recipientName.trim().take(40).ifEmpty { "Member" }
-            val crownUpgradeSuffix = if (nextCrownLevel > CrownProgression.levelForPoints(prevPoints)) {
-                " · Crown Upgraded ✨"
-            } else {
-                ""
-            }
-            val payload = mutableMapOf<String, Any?>(
-                "roomId" to roomId,
-                "senderId" to uid,
-                "senderName" to cleanSender,
-                "senderPhotoUrl" to sanitizeOptionalUrl(senderPhotoUrl),
-                "senderRole" to (if (senderRole in listOf("owner", "admin", "host", "speaker", "listener")) senderRole else "listener"),
-                "senderAuthorityTier" to (if (senderAuthorityTier in listOf("owner", "admin", "member")) senderAuthorityTier else "member"),
-                "senderStaffTitle" to senderStaffTitle.trim().take(32),
-                "senderNameColor" to NameDyeColor.fromKey(senderNameColor).key,
-                "senderCrownLevel" to senderCrownLevel.coerceIn(0L, 5L),
-                "messageType" to "gift",
-                "text" to "${gift.emoji} $cleanSender ${gift.summary} to $cleanRecipient$crownUpgradeSuffix",
-                "giftCode" to gift.code,
-                "recipientId" to recipientId,
-                "recipientName" to cleanRecipient,
-                "giftCost" to gift.costCoins,
-                "giftCrownPoints" to gift.crownPoints,
-                "createdAt" to FieldValue.serverTimestamp()
-            ).filterValues { it != null }
-            msgRef.set(payload).await()
-            Result.success(nextCrownLevel)
+                )
+                .await()
+            val data = result.data as? Map<*, *>
+            Result.success((data?.get("crownLevel") as? Number)?.toLong() ?: 0L)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, path)
+            handleFirestoreError(e, OperationType.WRITE, "rooms/$roomId/messages")
             Result.failure(e)
         }
     }

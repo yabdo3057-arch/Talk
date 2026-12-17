@@ -406,23 +406,14 @@ service cloud.firestore {
                          (isStaff() &&
                           (!('authorityTier' in existing()) || existing().authorityTier != 'owner') &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'nickname', 'nicknameRegistered', 'updatedAt'])) ||
-                         // Action 2: Self updates own profile, flair, registers 4+ char nickname, or updates own coin wallet
+                         // Action 2: Self updates own profile, flair, registers 4+ char nickname (coins are server-only: see functions/)
                          (request.auth.uid == userId &&
                           (!('nickname' in incoming()) ||
                            (('nickname' in existing()) && incoming().nickname == existing().nickname) ||
                            isStaff() ||
                            (incoming().nickname is string && incoming().nickname.matches('^[A-Za-z][A-Za-z0-9_]{3,19}$'))) &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'photoUrl', 'status', 'discoverable', 'roomsHostedCount', 'nickname', 'nicknameRegistered', 'flair', 'coinBalance', 'updatedAt'])) ||
-                         // Action 3: Peer Gift Crown Level-Up (another non-banned user sends a gift to userId)
-                         (!isBanned() &&
-                          request.auth.uid != userId &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['crownPoints', 'crownLevel', 'updatedAt']) &&
-                          incoming().crownPoints is int &&
-                          incoming().crownLevel is int &&
-                          incoming().crownLevel >= (('crownLevel' in existing()) ? existing().crownLevel : 0) &&
-                          incoming().crownLevel <= 5 &&
-                          incoming().crownPoints > (('crownPoints' in existing()) ? existing().crownPoints : 0) &&
-                          incoming().crownPoints <= (('crownPoints' in existing()) ? existing().crownPoints : 0) + 35000)
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'photoUrl', 'status', 'discoverable', 'roomsHostedCount', 'nickname', 'nicknameRegistered', 'flair', 'updatedAt']))
+                         // Crown points / coins are changed only by Cloud Functions (Admin SDK), never by clients.
                        );
 
       allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isOwner());
@@ -591,6 +582,7 @@ service cloud.firestore {
                          isValidId(messageId) &&
                          (incoming().senderId == request.auth.uid || isOwner()) &&
                          incoming().roomId == roomId &&
+                         incoming().messageType != 'gift' &&
                          (incoming().senderRole != 'owner' || isOwner()) &&
                          (incoming().senderRole != 'admin' || isStaff() || isOwner()) &&
                          (!('senderAuthorityTier' in incoming()) ||
