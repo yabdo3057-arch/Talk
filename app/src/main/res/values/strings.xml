@@ -1,0 +1,58 @@
+<resources>
+    <string name="app_name">TalkStage</string>
+    <string name="auth_tagline">Live Video, Voice &amp; Group Chat Rooms</string>
+    <string name="auth_subtitle">Drop into live stages, take the mic with friends, send reactions, and connect in real time.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_feature_stage">Live Video &amp; Mic Stage</string>
+    <string name="auth_feature_rooms">Themed Public &amp; Private Rooms</string>
+    <string name="auth_feature_pals">Pals &amp; Instant Whispers</string>
+
+    <string name="nav_rooms">Rooms</string>
+    <string name="nav_pals">Pals</string>
+    <string name="nav_owner">Owner</string>
+    <string name="nav_profile">Profile</string>
+
+    <string name="action_create_room">Go Live</string>
+    <string name="action_join_room">Join Room</string>
+    <string name="action_leave_room">Leave</string>
+    <string name="action_take_stage">Take Stage</string>
+    <string name="action_step_down">Step Down</string>
+    <string name="action_raise_hand">Raise Hand</string>
+    <string name="action_lower_hand">Lower Hand</string>
+    <string name="action_send">Send</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_report">Report</string>
+    <string name="action_block">Block User</string>
+    <string name="action_unblock">Unblock</string>
+    <string name="action_whisper">Whisper</string>
+    <string name="action_add_pal">Add Pal</string>
+    <string name="action_remove_pal">Remove Pal</string>
+    <string name="action_end_room">End Broadcast</string>
+
+    <string name="search_rooms_hint">Search live rooms, topics, hosts…</string>
+    <string name="search_pals_hint">Search members by name or @handle…</string>
+    <string name="chat_input_hint">Say something to the room…</string>
+    <string name="dm_input_hint">Write a private whisper…</string>
+
+    <string name="empty_rooms_title">No live rooms yet</string>
+    <string name="empty_rooms_subtitle">Be the first to open a stage and invite the community in.</string>
+    <string name="empty_dms_title">No whispers yet</string>
+    <string name="empty_dms_subtitle">Tap any member in a live room or the directory to start a private chat.</string>
+    <string name="empty_pals_title">Build your Pal list</string>
+    <string name="empty_pals_subtitle">Add people from live rooms or the member directory below.</string>
+
+    <string name="cd_app_hero">TalkStage live broadcast lounge illustration</string>
+    <string name="cd_room_banner">Room banner artwork</string>
+    <string name="cd_user_avatar">User profile avatar</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_members">Room participants</string>
+    <string name="cd_more_options">More room options</string>
+    <string name="cd_mic_toggle">Toggle microphone</string>
+    <string name="cd_cam_toggle">Toggle camera</string>
+    <string name="cd_flip_cam">Switch camera lens</string>
+    <string name="cd_gifts">Open virtual gifts</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_clear_search">Clear search</string>
+</resources>

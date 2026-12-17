@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-talkstag-27af12a2-4fb5-43f9-a6cb-1dc24df65a2b</string>
+    <string name="recaptcha_site_key" translatable="false">6Lcm8jkuAAAAAGzxUrAWdiEPmAKaoQ3zaJAh_ho7</string>
+</resources>
