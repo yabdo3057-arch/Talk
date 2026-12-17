@@ -74,7 +74,58 @@ class TalkStageRepository(
     // 1. PUBLIC PROFILES
     // -------------------------------------------------------------------------
 
+    /**
+     * Creates / refreshes the signed-in user's public profile.
+     * Never blocks sign-in for more than 10 seconds: if Firestore is unreachable the UI opens
+     * with a temporary local profile (nothing is written, the rules stay authoritative).
+     */
     suspend fun ensureUserProfile(
+        displayName: String?,
+        photoUrl: String?,
+        isPlatformOwner: Boolean = false
+    ): Result<PublicProfile> {
+        val uid = auth.currentUser?.uid
+            ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            kotlinx.coroutines.withTimeout(10_000L) {
+                ensureUserProfileInternal(displayName, photoUrl, isPlatformOwner)
+            }
+        } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+            Result.success(temporaryProfile(uid, displayName, photoUrl, isPlatformOwner))
+        }
+    }
+
+    private fun temporaryProfile(
+        uid: String,
+        displayName: String?,
+        photoUrl: String?,
+        isPlatformOwner: Boolean
+    ): PublicProfile {
+        val name = if (isPlatformOwner) OWNER_NICKNAME
+            else sanitizeDisplayName(displayName).let { if (isReservedNickname(it)) "Member" else it }
+        val handle = if (isPlatformOwner) OWNER_NICKNAME.lowercase()
+            else sanitizeHandle(displayName, uid).let { if (isReservedNickname(it)) "member_${uid.take(6)}" else it }
+        return PublicProfile(
+            id = uid,
+            userId = uid,
+            displayName = name,
+            handle = handle,
+            nickname = "",
+            nicknameRegistered = false,
+            authorityTier = if (isPlatformOwner) "owner" else "member",
+            staffTitle = if (isPlatformOwner) OWNER_DEFAULT_TITLE else "",
+            crownLevel = 0L,
+            crownPoints = 0L,
+            coinBalance = if (isPlatformOwner) 100000L else 500L,
+            bio = if (isPlatformOwner) "Platform Owner & Founder of TalkStage." else "Hanging out on TalkStage live rooms.",
+            photoUrl = sanitizeOptionalUrl(photoUrl),
+            status = UserStatus.ONLINE.key,
+            discoverable = true,
+            roomsHostedCount = 0L
+        )
+    }
+
+    private suspend fun ensureUserProfileInternal(
         displayName: String?,
         photoUrl: String?,
         isPlatformOwner: Boolean = false
