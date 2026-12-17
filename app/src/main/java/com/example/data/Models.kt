@@ -219,11 +219,16 @@ object NicknameValidator {
 }
 
 const val OWNER_NICKNAME = "Geo"
+
+/** Names only the platform owner may use (the Firestore rules enforce the same list). */
+private val RESERVED_NAMES = setOf("geo", "g e o", "g_e_o", "geo.", "g-e-o")
+
+fun isReservedNickname(value: String?): Boolean =
+    value?.trim()?.lowercase() in RESERVED_NAMES
 const val OWNER_DEFAULT_TITLE = "OWNER"
 
 fun hasOwnerClaim(claims: Map<String, Any>?): Boolean =
-    claims?.get("owner") == true ||
-        (claims?.get("role") as? String)?.equals("owner", ignoreCase = true) == true
+    claims?.get("owner") == true
 @Keep
 @IgnoreExtraProperties
 data class PublicProfile(

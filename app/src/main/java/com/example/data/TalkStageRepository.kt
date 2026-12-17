@@ -97,6 +97,10 @@ class TalkStageRepository(
                     )
                     if (isPlatformOwner) {
                         updates["authorityTier"] = "owner"
+                        if (existing.displayName != OWNER_NICKNAME) {
+                            updates["displayName"] = OWNER_NICKNAME
+                            updates["handle"] = OWNER_NICKNAME.lowercase()
+                        }
                         if (existing.staffTitle.isBlank()) {
                             updates["staffTitle"] = OWNER_DEFAULT_TITLE
                         }
@@ -116,8 +120,10 @@ class TalkStageRepository(
                 }
             }
 
-            val cleanName = sanitizeDisplayName(displayName)
-            val cleanHandle = sanitizeHandle(displayName, uid)
+            val cleanName = if (isPlatformOwner) OWNER_NICKNAME
+                else sanitizeDisplayName(displayName).let { if (isReservedNickname(it)) "Member" else it }
+            val cleanHandle = if (isPlatformOwner) OWNER_NICKNAME.lowercase()
+                else sanitizeHandle(displayName, uid).let { if (isReservedNickname(it)) "member_${uid.take(6)}" else it }
             val cleanPhoto = sanitizeOptionalUrl(photoUrl)
 
             val payload = mutableMapOf<String, Any?>(

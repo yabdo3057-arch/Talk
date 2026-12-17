@@ -195,16 +195,26 @@ fun AppContent() {
                 }
             )
         } else {
-          var isOwner by remember(user.uid) { mutableStateOf(false) }
-LaunchedEffect(user.uid) {
-    isOwner = try {
-        val tokenResult = user.getIdToken(false).await()
-        hasOwnerClaim(tokenResult.claims)
-    } catch (_: Exception) {
-        false
-    }
-}
-            key(user.uid) {
+            // Owner status comes from the server-issued custom claim. Wait for it before
+            // building the app so the owner's profile is never bootstrapped as a member.
+            var isOwner by remember(user.uid) { mutableStateOf(false) }
+            var ownerChecked by remember(user.uid) { mutableStateOf(false) }
+            LaunchedEffect(user.uid) {
+                isOwner = try {
+                    hasOwnerClaim(user.getIdToken(true).await().claims)
+                } catch (_: Exception) {
+                    false
+                }
+                ownerChecked = true
+            }
+            if (!ownerChecked) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                }
+            } else key(user.uid) {
                 AuthenticatedTalkStageApp(
                     currentUserId = user.uid,
                     userDisplayName = user.displayName,
