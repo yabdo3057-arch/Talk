@@ -58,7 +58,8 @@ export const sendGift = onCall(async (request) => {
     if (!senderPart.exists) throw new HttpsError("failed-precondition", "Join the room first.");
     if (!recipientPart.exists) throw new HttpsError("failed-precondition", "Recipient is not in this room.");
 
-    const isOwner = sender.get("authorityTier") === "owner";
+    // Owner = server-issued custom claim (never a Firestore field a user could edit)
+    const isOwner = request.auth?.token.owner === true && request.auth?.token.email_verified === true;
     if (!isOwner && recipientId === uid) throw new HttpsError("invalid-argument", "Choose another member.");
 
     const balance = Number(sender.get("coinBalance") ?? 0);
@@ -115,8 +116,9 @@ export const sendGift = onCall(async (request) => {
 export const grantCoins = onCall(async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
-  const callerSnap = await db.doc(`publicProfiles/${uid}`).get();
-  if (callerSnap.get("authorityTier") !== "owner") throw new HttpsError("permission-denied", "Owner only.");
+  if (request.auth?.token.owner !== true || request.auth?.token.email_verified !== true) {
+    throw new HttpsError("permission-denied", "Owner only.");
+  }
 
   const { targetUserId, amount } = request.data ?? {};
   if (typeof targetUserId !== "string" || !Number.isInteger(amount) || amount < 1 || amount > 1_000_000) {
