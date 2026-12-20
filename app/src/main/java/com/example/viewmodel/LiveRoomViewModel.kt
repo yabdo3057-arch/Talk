@@ -73,11 +73,37 @@ class LiveRoomViewModel(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UiState.Loading)
 
+    // Room ranks (Admin / Super Admin) and red dots live in their own collections; a failure
+    // to read them must never hide the roster, so errors fall back to "none".
+    private val roomStaffFlow = repository.observeRoomStaff(roomId, currentUserId)
+        .map { list -> list.associate { it.userId to it.rank } }
+        .catch { emit(emptyMap()) }
+
+    private val restrictionsFlow = repository.observeRoomRestrictions(roomId, currentUserId)
+        .map { list -> list.associateBy { it.userId } }
+        .catch { emit(emptyMap()) }
+
     val participantsState: StateFlow<UiState<List<RoomParticipant>>> =
         combine(
             repository.observeRoomParticipants(roomId, currentUserId),
-            _optimisticOverrides
-        ) { remoteParticipants, overrides ->
+            _optimisticOverrides,
+            roomStaffFlow,
+            restrictionsFlow
+        ) { remoteRoster, overrides, staffByUser, restrictionByUser ->
+            val remoteParticipants = remoteRoster.map { participant ->
+                val rank = staffByUser[participant.userId].orEmpty()
+                val restriction = restrictionByUser[participant.userId]
+                if (rank.isEmpty() && restriction == null) {
+                    participant
+                } else {
+                    participant.copy(
+                        roomRank = rank,
+                        restrictVoice = restriction?.voice == true,
+                        restrictVideo = restriction?.video == true,
+                        restrictText = restriction?.text == true
+                    )
+                }
+            }
             if (overrides.isEmpty()) {
                 remoteParticipants
             } else {
@@ -737,6 +763,52 @@ class LiveRoomViewModel(
                     _feedbackMessage.value = "Revoked Red Admin role from ${target.displayName}."
                 }
                 .onFailure { _feedbackMessage.value = it.message ?: "Could not revoke admin role." }
+        }
+    }
+
+    /** Host / platform owner: make a member a room Admin or Super Admin ("" removes the rank). */
+    fun setRoomRank(target: RoomParticipant, rank: String) {
+        viewModelScope.launch {
+            repository.setRoomRank(roomId, target.userId, rank)
+                .onSuccess {
+                    _feedbackMessage.value = when (rank) {
+                        "superAdmin" -> "${target.displayName} is now a Super Admin."
+                        "admin" -> "${target.displayName} is now an Admin."
+                        else -> "${target.displayName} is no longer room staff."
+                    }
+                }
+                .onFailure { _feedbackMessage.value = it.message ?: "Could not change the room rank." }
+        }
+    }
+
+    /** Red dot: restrict / allow voice, video and text for a member. */
+    fun setRestriction(target: RoomParticipant, voice: Boolean, video: Boolean, text: Boolean) {
+        viewModelScope.launch {
+            repository.setRestriction(roomId, target.userId, voice, video, text)
+                .onSuccess {
+                    _feedbackMessage.value =
+                        if (!voice && !video && !text) "Red dot removed from ${target.displayName}."
+                        else "Red dot set on ${target.displayName}."
+                }
+                .onFailure { _feedbackMessage.value = it.message ?: "Could not change the red dot." }
+        }
+    }
+
+    /** Bounce: remove the member for 24 hours. */
+    fun bounceParticipant(target: RoomParticipant) {
+        viewModelScope.launch {
+            repository.bounceParticipant(roomId, target.userId)
+                .onSuccess { _feedbackMessage.value = "${target.displayName} was bounced for 24 hours." }
+                .onFailure { _feedbackMessage.value = it.message ?: "Could not bounce the member." }
+        }
+    }
+
+    /** Paltalk "remove all hands". */
+    fun lowerAllHands() {
+        viewModelScope.launch {
+            repository.lowerAllHands(roomId)
+                .onSuccess { _feedbackMessage.value = "All hands lowered." }
+                .onFailure { _feedbackMessage.value = it.message ?: "Could not lower the hands." }
         }
     }
 

@@ -283,6 +283,28 @@ data class PalEntry(
 )
 
 @Keep
+/** A room-level Admin / Super Admin: rooms/{roomId}/staff/{userId}. */
+@IgnoreExtraProperties
+data class RoomStaffEntry(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val rank: String = "", // "admin" | "superAdmin"
+    val assignedBy: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+/** Red dot (Paltalk "Restrict"): rooms/{roomId}/restrictions/{userId}. */
+@IgnoreExtraProperties
+data class RoomRestriction(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val voice: Boolean = false,
+    val video: Boolean = false,
+    val text: Boolean = false,
+    val byUid: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
 @IgnoreExtraProperties
 data class BlockedUser(
     @DocumentId val id: String = "",
