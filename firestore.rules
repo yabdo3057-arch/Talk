@@ -106,6 +106,12 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
+    // True when /nicknames/{nick.lower()} is registered to this user.
+    function isNicknameHeldBy(uid, nick) {
+      return exists(/databases/$(database)/documents/nicknames/$(nick.lower())) &&
+             get(/databases/$(database)/documents/nicknames/$(nick.lower())).data.ownerUid == uid;
+    }
+
     function isValidNicknameClaim(data, nickId) {
       return data.nickname is string &&
              data.nickname.matches('^[A-Za-z][A-Za-z0-9_]{0,19}$') &&
@@ -416,7 +422,18 @@ service cloud.firestore {
                           (!('nickname' in incoming()) ||
                            (('nickname' in existing()) && incoming().nickname == existing().nickname) ||
                            isStaff() ||
-                           (incoming().nickname is string && incoming().nickname.matches('^[A-Za-z][A-Za-z0-9_]{3,19}$'))) &&
+                           // A new nickname must be the one registered to this user in /nicknames
+                           // (unique, 4+ chars for members) and be shown as the display name.
+                           (incoming().nickname is string &&
+                            incoming().nickname.matches('^[A-Za-z][A-Za-z0-9_]{3,19}$') &&
+                            isNicknameHeldBy(userId, incoming().nickname) &&
+                            incoming().displayName == incoming().nickname)) &&
+                          // Once a nickname is registered, members cannot rename themselves
+                          // (staff can). This also stops free-text copies of someone else's name.
+                          (existing().get('nicknameRegistered', false) != true ||
+                           (incoming().displayName == existing().displayName &&
+                            incoming().handle == existing().handle &&
+                            incoming().nickname == existing().nickname)) &&
                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'photoUrl', 'status', 'discoverable', 'roomsHostedCount', 'nickname', 'nicknameRegistered', 'flair', 'updatedAt']))
                          // Crown points / coins are changed only by Cloud Functions (Admin SDK), never by clients.
                        );
