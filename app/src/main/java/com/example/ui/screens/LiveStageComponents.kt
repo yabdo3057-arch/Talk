@@ -310,6 +310,8 @@ private fun StageSeatTile(
                 crownLevel = participant.crownLevel,
                 nameColor = participant.nameColor,
                 flair = participant.flair,
+                roomRank = participant.roomRank,
+                redDot = participant.restrictVoice || participant.restrictVideo || participant.restrictText,
                 compact = true,
                 embedInContainer = false,
                 onDarkSurface = true,
@@ -467,6 +469,8 @@ fun PaltalkRoomRosterPanel(
                                 crownLevel = queued.crownLevel,
                                 nameColor = queued.nameColor,
                                 flair = queued.flair,
+                                roomRank = queued.roomRank,
+                                redDot = queued.restrictVoice || queued.restrictVideo || queued.restrictText,
                                 compact = true,
                                 onDarkSurface = false,
                                 modifier = Modifier.weight(1f)
@@ -728,6 +732,8 @@ fun RoomUserItem(
                 crownLevel = member.crownLevel,
                 nameColor = member.nameColor,
                 flair = member.flair,
+                roomRank = member.roomRank,
+                redDot = member.restrictVoice || member.restrictVideo || member.restrictText,
                 compact = true,
                 onDarkSurface = false,
                 animateCrownShimmer = true,
@@ -920,7 +926,9 @@ private fun MemberRowItem(
                         role = member.role,
                         crownLevel = member.crownLevel,
                         nameColor = member.nameColor,
-                        flair = member.flair
+                        flair = member.flair,
+                        roomRank = member.roomRank,
+                        redDot = member.restrictVoice || member.restrictVideo || member.restrictText
                     )
                     Text(
                         text = when {

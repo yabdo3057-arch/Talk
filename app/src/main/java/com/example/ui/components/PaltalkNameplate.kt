@@ -128,15 +128,18 @@ fun PaltalkNameplate(
     embedInContainer: Boolean = false,
     animateCrownShimmer: Boolean = true,
     onDarkSurface: Boolean = false,
+    roomRank: String = "",
+    redDot: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isOwner = authorityTier == "owner" || role == "owner"
-    val isAdmin = !isOwner && (authorityTier == "admin" || role == "admin")
+    val isSuperAdmin = !isOwner && roomRank == "superAdmin"
+    val isAdmin = !isOwner && (authorityTier == "admin" || role == "admin" || roomRank == "admin" || isSuperAdmin)
     val isHost = !isOwner && !isAdmin && role == "host"
     val hasDye = !isOwner && !isAdmin && nameDyeColorFor(nameColor, onDarkSurface = onDarkSurface) != null
     val resolvedNameColor = nameplateColorFor(
         authorityTier = authorityTier,
-        role = role,
+        role = if (isAdmin) "admin" else role,
         crownLevel = crownLevel,
         defaultColor = if (onDarkSurface) Color(0xFFF3F6FC) else PaltalkChatBlack,
         nameColor = nameColor,
@@ -214,11 +217,11 @@ fun PaltalkNameplate(
             }
 
             if (isAdmin) {
-                Icon(
-                    imageVector = Icons.Rounded.Security,
-                    contentDescription = "Admin",
-                    tint = PaltalkAdminRed,
-                    modifier = Modifier.size(if (compact) 13.dp else 15.dp)
+                TagBadge(
+                    letter = if (isSuperAdmin) "SA" else "A",
+                    color = if (isSuperAdmin) TagColors.SuperAdmin else TagColors.Admin,
+                    label = if (isSuperAdmin) "Super Admin" else "Admin",
+                    size = if (compact) 15.dp else 17.dp
                 )
             }
 
@@ -243,6 +246,10 @@ fun PaltalkNameplate(
                 modifier = Modifier.weight(1f, fill = false)
             )
 
+            if (redDot) {
+                RedDot()
+            }
+
             // Role titles & optional flair on the trailing side
             when {
                 isOwner -> {
@@ -260,7 +267,7 @@ fun PaltalkNameplate(
                 }
 
                 isAdmin -> {
-                    val jobTag = staffTitle.ifBlank { "ADMIN" }.uppercase()
+                    val jobTag = staffTitle.ifBlank { if (isSuperAdmin) "SUPER ADMIN" else "ADMIN" }.uppercase()
                     Text(
                         text = jobTag,
                         style = MaterialTheme.typography.labelSmall.copy(
