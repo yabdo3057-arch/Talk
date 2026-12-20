@@ -89,10 +89,11 @@ enum class NameDyeColor(
 ) {
     NONE("", "Standard", "", 0),
     GREEN("green", "Green", "EXTREME", 1),
-    BLUE("blue", "Blue", "VIP", 2),
+    BLUE("blue", "Blue", "PRIME+", 2),
     TEAL("teal", "Teal", "PRIME", 3),
     PINK("pink", "Pink", "ROSE VIP", 4),
-    PURPLE("purple", "Purple", "PRIME+", 5);
+    // Paltalk: the VIP subscription circle / nickname color is purple.
+    PURPLE("purple", "Purple", "VIP", 5);
 
     companion object {
         fun fromKey(raw: String?): NameDyeColor =
