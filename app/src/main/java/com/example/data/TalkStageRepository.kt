@@ -947,6 +947,169 @@ class TalkStageRepository(
         )
     }
 
+    fun observeRoomStaff(roomId: String, currentUserId: String): Flow<List<RoomStaffEntry>> = flow {
+        val path = "rooms/$roomId/staff"
+        emitAll(
+            db.collection("rooms").document(roomId).collection("staff")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        RoomStaffEntry::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                }
+                .logFirestoreErrors(currentUserId, OperationType.LIST, path)
+        )
+    }
+
+    fun observeRoomRestrictions(roomId: String, currentUserId: String): Flow<List<RoomRestriction>> = flow {
+        val path = "rooms/$roomId/restrictions"
+        emitAll(
+            db.collection("rooms").document(roomId).collection("restrictions")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        RoomRestriction::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                }
+                .logFirestoreErrors(currentUserId, OperationType.LIST, path)
+        )
+    }
+
+    /** Sets a member's room rank: "admin", "superAdmin", or "" to remove. Host / owner only. */
+    suspend fun setRoomRank(roomId: String, targetUserId: String, rank: String): Result<Unit> {
+        val path = "rooms/$roomId/staff/$targetUserId"
+        return try {
+            val uid = requireUserId()
+            val ref = db.collection("rooms").document(roomId)
+                .collection("staff").document(targetUserId)
+            if (rank.isBlank()) {
+                ref.delete().await()
+            } else {
+                ref.set(
+                    mapOf(
+                        "userId" to targetUserId,
+                        "rank" to rank,
+                        "assignedBy" to uid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** Red dot: restrict voice / video / text for a member. All false removes the red dot. */
+    suspend fun setRestriction(
+        roomId: String,
+        targetUserId: String,
+        voice: Boolean,
+        video: Boolean,
+        text: Boolean
+    ): Result<Unit> {
+        val path = "rooms/$roomId/restrictions/$targetUserId"
+        return try {
+            val uid = requireUserId()
+            val room = db.collection("rooms").document(roomId)
+            val ref = room.collection("restrictions").document(targetUserId)
+            if (!voice && !video && !text) {
+                ref.delete().await()
+            } else {
+                ref.set(
+                    mapOf(
+                        "userId" to targetUserId,
+                        "voice" to voice,
+                        "video" to video,
+                        "text" to text,
+                        "byUid" to uid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+                // Switch off whatever was just restricted (best effort; the rules also block turning it on).
+                val cutOff = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
+                if (voice) cutOff["micActive"] = false
+                if (video) cutOff["camActive"] = false
+                if (cutOff.size > 1) {
+                    try {
+                        room.collection("participants").document(targetUserId).update(cutOff).await()
+                    } catch (_: Exception) {
+                        // not on stage or no permission: nothing to switch off
+                    }
+                }
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** Bounce: remove the member and block them from rejoining for 24 hours. */
+    suspend fun bounceParticipant(roomId: String, targetUserId: String): Result<Unit> {
+        val path = "rooms/$roomId/bounces/$targetUserId"
+        return try {
+            val uid = requireUserId()
+            db.collection("rooms").document(roomId)
+                .collection("bounces").document(targetUserId)
+                .set(
+                    mapOf(
+                        "userId" to targetUserId,
+                        "byUid" to uid,
+                        // Under 24h so the rules' server-time limit holds even with clock skew.
+                        "expiresAt" to Timestamp(java.util.Date(System.currentTimeMillis() + 23L * 60L * 60L * 1000L)),
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            kickParticipantFromRoom(roomId, targetUserId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    /** Paltalk "remove all hands": lowers every raised hand, one by one so one failure cannot block the rest. */
+    suspend fun lowerAllHands(roomId: String): Result<Unit> {
+        val path = "rooms/$roomId/participants"
+        return try {
+            requireUserId()
+            val snapshot = db.collection("rooms").document(roomId)
+                .collection("participants")
+                .whereEqualTo("roomId", roomId)
+                .whereEqualTo("handRaised", true)
+                .get()
+                .await()
+            for (doc in snapshot.documents) {
+                try {
+                    doc.reference.update(
+                        mapOf(
+                            "handRaised" to false,
+                            "micQueueOrder" to 0L,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                } catch (_: Exception) {
+                    // skip members we may not moderate
+                }
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun joinRoom(
         room: ChatRoom,
         profile: PublicProfile?,
