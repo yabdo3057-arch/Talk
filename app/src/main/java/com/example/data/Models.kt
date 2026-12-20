@@ -3,6 +3,7 @@ package com.example.data
 import androidx.annotation.Keep
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.Exclude
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
@@ -392,6 +393,12 @@ data class RoomParticipant(
     val camActive: Boolean = false,
     val handRaised: Boolean = false,
     val micQueueOrder: Long = 0L,
+    // Merged on the client from rooms/{id}/staff and rooms/{id}/restrictions (never written to the
+    // participant document): "" | "admin" | "superAdmin", and the red dot flags.
+    @get:Exclude val roomRank: String = "",
+    @get:Exclude val restrictVoice: Boolean = false,
+    @get:Exclude val restrictVideo: Boolean = false,
+    @get:Exclude val restrictText: Boolean = false,
     @ServerTimestamp val joinedAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
