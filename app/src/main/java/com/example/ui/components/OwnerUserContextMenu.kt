@@ -127,7 +127,11 @@ fun OwnerUserContextMenuSheet(
     onWhisper: () -> Unit,
     onAddPal: () -> Unit,
     onChangeMyPhoto: (() -> Unit)? = null,
-    onClearMyPhoto: (() -> Unit)? = null
+    onClearMyPhoto: (() -> Unit)? = null,
+    onSetRestriction: ((Boolean, Boolean, Boolean) -> Unit)? = null,
+    onBounce: (() -> Unit)? = null,
+    onSetRoomRank: ((String) -> Unit)? = null,
+    onLowerAllHands: (() -> Unit)? = null
 ) {
     PaltalkSimpleContextMenuDialog(
         displayName = target.displayName,
@@ -163,7 +167,15 @@ fun OwnerUserContextMenuSheet(
         onRemovePal = null,
         onBlockUser = null,
         onChangeMyPhoto = onChangeMyPhoto,
-        onClearMyPhoto = onClearMyPhoto
+        onClearMyPhoto = onClearMyPhoto,
+        targetRoomRank = target.roomRank,
+        restrictVoice = target.restrictVoice,
+        restrictVideo = target.restrictVideo,
+        restrictText = target.restrictText,
+        onSetRestriction = onSetRestriction,
+        onBounce = onBounce,
+        onSetRoomRank = onSetRoomRank,
+        onLowerAllHands = onLowerAllHands
     )
 }
 
@@ -272,7 +284,15 @@ private fun PaltalkSimpleContextMenuDialog(
     onRemovePal: (() -> Unit)?,
     onBlockUser: (() -> Unit)?,
     onChangeMyPhoto: (() -> Unit)?,
-    onClearMyPhoto: (() -> Unit)?
+    onClearMyPhoto: (() -> Unit)?,
+    targetRoomRank: String = "",
+    restrictVoice: Boolean = false,
+    restrictVideo: Boolean = false,
+    restrictText: Boolean = false,
+    onSetRestriction: ((Boolean, Boolean, Boolean) -> Unit)? = null,
+    onBounce: (() -> Unit)? = null,
+    onSetRoomRank: ((String) -> Unit)? = null,
+    onLowerAllHands: (() -> Unit)? = null
 ) {
     val isArabic = LocalAppStrings.current.isArabic
     val isTargetAdmin = authorityTier == "admin"
@@ -660,6 +680,75 @@ private fun PaltalkSimpleContextMenuDialog(
                                     textColor = CoralPulse,
                                     testTag = "owner_ctx_kick",
                                     onClick = onKickFromRoom
+                                )
+                            }
+                            if (onBounce != null) {
+                                SimpleSubMenuItem(
+                                    label = if (isArabic) "طرد 24 ساعة (Bounce)" else "Bounce (24h)",
+                                    textColor = CoralPulse,
+                                    testTag = "owner_ctx_bounce",
+                                    onClick = onBounce
+                                )
+                            }
+                            if (onSetRestriction != null) {
+                                SimpleSubMenuItem(
+                                    label = when {
+                                        restrictVoice && isArabic -> "السماح بالصوت"
+                                        restrictVoice -> "Allow Voice"
+                                        isArabic -> "نقطة حمراء: منع الصوت"
+                                        else -> "Red Dot: Block Voice"
+                                    },
+                                    testTag = "owner_ctx_reddot_voice",
+                                    onClick = { onSetRestriction(!restrictVoice, restrictVideo, restrictText) }
+                                )
+                                SimpleSubMenuItem(
+                                    label = when {
+                                        restrictVideo && isArabic -> "السماح بالفيديو"
+                                        restrictVideo -> "Allow Video"
+                                        isArabic -> "نقطة حمراء: منع الفيديو"
+                                        else -> "Red Dot: Block Video"
+                                    },
+                                    testTag = "owner_ctx_reddot_video",
+                                    onClick = { onSetRestriction(restrictVoice, !restrictVideo, restrictText) }
+                                )
+                                SimpleSubMenuItem(
+                                    label = when {
+                                        restrictText && isArabic -> "السماح بالكتابة"
+                                        restrictText -> "Allow Text"
+                                        isArabic -> "نقطة حمراء: منع الكتابة"
+                                        else -> "Red Dot: Block Text"
+                                    },
+                                    testTag = "owner_ctx_reddot_text",
+                                    onClick = { onSetRestriction(restrictVoice, restrictVideo, !restrictText) }
+                                )
+                            }
+                            if (onSetRoomRank != null) {
+                                SimpleSubMenuItem(
+                                    label = when {
+                                        targetRoomRank == "admin" && isArabic -> "إزالة مشرف الغرفة"
+                                        targetRoomRank == "admin" -> "Remove Room Admin"
+                                        isArabic -> "تعيين مشرف للغرفة (A)"
+                                        else -> "Make Room Admin (A)"
+                                    },
+                                    testTag = "owner_ctx_room_admin",
+                                    onClick = { onSetRoomRank(if (targetRoomRank == "admin") "" else "admin") }
+                                )
+                                SimpleSubMenuItem(
+                                    label = when {
+                                        targetRoomRank == "superAdmin" && isArabic -> "إزالة المشرف العام"
+                                        targetRoomRank == "superAdmin" -> "Remove Super Admin"
+                                        isArabic -> "تعيين مشرف عام (SA)"
+                                        else -> "Make Super Admin (SA)"
+                                    },
+                                    testTag = "owner_ctx_room_super_admin",
+                                    onClick = { onSetRoomRank(if (targetRoomRank == "superAdmin") "" else "superAdmin") }
+                                )
+                            }
+                            if (onLowerAllHands != null) {
+                                SimpleSubMenuItem(
+                                    label = if (isArabic) "إنزال كل الأيادي" else "Lower All Hands",
+                                    testTag = "owner_ctx_lower_hands",
+                                    onClick = onLowerAllHands
                                 )
                             }
                         }

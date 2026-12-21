@@ -1600,6 +1600,22 @@ fun LiveRoomScreen(
                 ownerContextTarget = null
                 viewModel.kickParticipant(liveTarget.userId, liveTarget.displayName)
             },
+            onSetRestriction = { voice, video, text ->
+                ownerContextTarget = null
+                viewModel.setRestriction(liveTarget, voice, video, text)
+            },
+            onBounce = {
+                ownerContextTarget = null
+                viewModel.bounceParticipant(liveTarget)
+            },
+            onSetRoomRank = { rank ->
+                ownerContextTarget = null
+                viewModel.setRoomRank(liveTarget, rank)
+            },
+            onLowerAllHands = {
+                ownerContextTarget = null
+                viewModel.lowerAllHands()
+            },
             onGlobalBan = {
                 ownerContextTarget = null
                 globalBanTarget = liveTarget
